@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voxtral Live - Echtzeit-Spracherkennung</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(90deg, #f56565 0%, #ed8936 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: #888;
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+        }
+
+        .live-badge {
+            display: inline-block;
+            background: #f56565;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-left: 10px;
+            animation: pulse-badge 2s infinite;
+        }
+
+        @keyframes pulse-badge {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .control-container {
+            margin: 2rem 0;
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+        }
+
+        .btn {
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-start {
+            background: linear-gradient(145deg, #48bb78, #38a169);
+            color: white;
+            box-shadow: 0 10px 40px rgba(72, 187, 120, 0.3);
+        }
+
+        .btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 50px rgba(72, 187, 120, 0.4);
+        }
+
+        .btn-start:disabled {
+            background: #4a5568;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-stop {
+            background: linear-gradient(145deg, #f56565, #e53e3e);
+            color: white;
+            box-shadow: 0 10px 40px rgba(245, 101, 101, 0.3);
+        }
+
+        .btn-stop:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 50px rgba(245, 101, 101, 0.4);
+        }
+
+        .btn svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            margin: 1rem 0;
+            padding: 0.75rem 1.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #4a5568;
+        }
+
+        .status-indicator.connected {
+            background: #48bb78;
+            animation: pulse-dot 1.5s infinite;
+        }
+
+        .status-indicator.streaming {
+            background: #f56565;
+            animation: pulse-dot 0.5s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+
+        .audio-level {
+            width: 100px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .audio-level-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #48bb78, #f6e05e, #f56565);
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .transcript-container {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+            text-align: left;
+        }
+
+        .transcript-label {
+            font-size: 0.85rem;
+            color: #f56565;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .transcript-text {
+            font-size: 1.3rem;
+            line-height: 1.8;
+            color: #e0e0e0;
+        }
+
+        .transcript-text .new {
+            color: #f6e05e;
+            animation: fade-in 0.3s ease;
+        }
+
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .transcript-text.placeholder {
+            color: #555;
+            font-style: italic;
+        }
+
+        .nav {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+        }
+
+        .nav a {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav a:hover {
+            text-decoration: underline;
+        }
+
+        footer {
+            margin-top: 3rem;
+            font-size: 0.85rem;
+            color: #555;
+        }
+
+        footer a {
+            color: #f56565;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <nav class="nav">
+        <a href="/">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+            Push-to-Talk Version
+        </a>
+    </nav>
+
+    <div class="container">
+        <h1>Voxtral <span class="live-badge">LIVE</span></h1>
+        <p class="subtitle">Echtzeit-Transkription — sprich einfach drauf los</p>
+
+        <div class="control-container">
+            <button class="btn btn-start" id="startBtn">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                </svg>
+                Starten
+            </button>
+            <button class="btn btn-stop" id="stopBtn" style="display: none;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="6" width="12" height="12" rx="2"/>
+                </svg>
+                Stoppen
+            </button>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-indicator" id="statusIndicator"></div>
+            <span id="statusText">Bereit</span>
+            <div class="audio-level">
+                <div class="audio-level-bar" id="audioLevel"></div>
+            </div>
+        </div>
+
+        <div class="transcript-container">
+            <p class="transcript-label">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                Live-Transkription
+            </p>
+            <div class="transcript-text placeholder" id="transcript">
+                Klicke auf "Starten" und sprich...
+            </div>
+        </div>
+
+        <footer>
+            Powered by <a href="https://github.com/antirez/voxtral.c" target="_blank">voxtral.c</a>
+            mit Metal GPU-Beschleunigung
+        </footer>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const audioLevel = document.getElementById('audioLevel');
+        const transcript = document.getElementById('transcript');
+
+        let audioContext = null;
+        let mediaStream = null;
+        let websocket = null;
+        let processor = null;
+        let isStreaming = false;
+
+        // Audio-Resampling auf 16kHz
+        function resampleTo16kHz(audioData, sourceSampleRate) {
+            const ratio = sourceSampleRate / 16000;
+            const newLength = Math.round(audioData.length / ratio);
+            const result = new Float32Array(newLength);
+
+            for (let i = 0; i < newLength; i++) {
+                const srcIndex = i * ratio;
+                const srcIndexFloor = Math.floor(srcIndex);
+                const srcIndexCeil = Math.min(srcIndexFloor + 1, audioData.length - 1);
+                const t = srcIndex - srcIndexFloor;
+                result[i] = audioData[srcIndexFloor] * (1 - t) + audioData[srcIndexCeil] * t;
+            }
+
+            return result;
+        }
+
+        // Float32 zu Int16 konvertieren
+        function floatTo16BitPCM(float32Array) {
+            const int16Array = new Int16Array(float32Array.length);
+            for (let i = 0; i < float32Array.length; i++) {
+                const s = Math.max(-1, Math.min(1, float32Array[i]));
+                int16Array[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            return int16Array;
+        }
+
+        async function startStreaming() {
+            try {
+                // Mikrofon-Zugriff
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+
+                // Audio Context erstellen
+                audioContext = new AudioContext();
+                const source = audioContext.createMediaStreamSource(mediaStream);
+
+                // Analyser für Pegel-Anzeige
+                const analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+
+                // WebSocket verbinden
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                websocket = new WebSocket(`${protocol}//${window.location.host}/ws/transcribe`);
+
+                websocket.onopen = () => {
+                    statusIndicator.className = 'status-indicator connected';
+                    statusText.textContent = 'Verbunden';
+                };
+
+                websocket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    console.log('Received:', data);
+
+                    if (data.status === 'ready') {
+                        statusIndicator.className = 'status-indicator streaming';
+                        statusText.textContent = 'Streaming... (kurze Chunks)';
+                        startAudioProcessing(source, analyser);
+                    }
+
+                    if (data.transcription) {
+                        appendTranscription(data.transcription);
+                        statusText.textContent = 'Transkription empfangen!';
+                        setTimeout(() => {
+                            if (isStreaming) {
+                                statusText.textContent = 'Streaming...';
+                            }
+                        }, 1000);
+                    }
+
+                    if (data.error) {
+                        console.error('Server error:', data.error);
+                        statusText.textContent = 'Fehler: ' + data.error;
+                    }
+                };
+
+                websocket.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    statusText.textContent = 'Verbindungsfehler';
+                    stopStreaming();
+                };
+
+                websocket.onclose = () => {
+                    statusIndicator.className = 'status-indicator';
+                    statusText.textContent = 'Verbindung getrennt';
+                };
+
+                // UI aktualisieren
+                startBtn.style.display = 'none';
+                stopBtn.style.display = 'flex';
+                transcript.classList.remove('placeholder');
+                transcript.innerHTML = '';
+                isStreaming = true;
+
+            } catch (err) {
+                console.error('Fehler beim Starten:', err);
+                statusText.textContent = 'Mikrofon-Zugriff verweigert';
+            }
+        }
+
+        function startAudioProcessing(source, analyser) {
+            // ScriptProcessor für Audio-Daten (deprecated aber weit unterstützt)
+            const bufferSize = 4096;
+            processor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            let sampleBuffer = new Float32Array(0);
+            const targetSamples = 16000; // 1 Sekunde bei 16kHz
+
+            processor.onaudioprocess = (e) => {
+                if (!isStreaming || !websocket || websocket.readyState !== WebSocket.OPEN) {
+                    return;
+                }
+
+                // Audio-Level anzeigen
+                analyser.getByteFrequencyData(dataArray);
+                const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+                audioLevel.style.width = Math.min(100, average) + '%';
+
+                // Audio-Daten sammeln
+                const inputData = e.inputBuffer.getChannelData(0);
+                const resampled = resampleTo16kHz(inputData, audioContext.sampleRate);
+
+                // Buffer erweitern
+                const newBuffer = new Float32Array(sampleBuffer.length + resampled.length);
+                newBuffer.set(sampleBuffer);
+                newBuffer.set(resampled, sampleBuffer.length);
+                sampleBuffer = newBuffer;
+
+                // Wenn genug Daten, senden (ca. 0.5 Sekunden)
+                const chunkSize = 8000; // 0.5s bei 16kHz
+                while (sampleBuffer.length >= chunkSize) {
+                    const chunk = sampleBuffer.slice(0, chunkSize);
+                    sampleBuffer = sampleBuffer.slice(chunkSize);
+
+                    const pcmData = floatTo16BitPCM(chunk);
+                    websocket.send(pcmData.buffer);
+                }
+            };
+
+            source.connect(processor);
+            processor.connect(audioContext.destination);
+        }
+
+        function appendTranscription(text) {
+            // Neuen Text hervorheben
+            const span = document.createElement('span');
+            span.className = 'new';
+            span.textContent = text + ' ';
+            transcript.appendChild(span);
+
+            // Nach kurzer Zeit Hervorhebung entfernen
+            setTimeout(() => {
+                span.className = '';
+            }, 1000);
+
+            // Auto-scroll
+            transcript.parentElement.scrollTop = transcript.parentElement.scrollHeight;
+        }
+
+        function stopStreaming() {
+            isStreaming = false;
+
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            if (websocket) {
+                websocket.close();
+                websocket = null;
+            }
+
+            startBtn.style.display = 'flex';
+            stopBtn.style.display = 'none';
+            statusIndicator.className = 'status-indicator';
+            statusText.textContent = 'Bereit';
+            audioLevel.style.width = '0%';
+        }
+
+        startBtn.addEventListener('click', startStreaming);
+        stopBtn.addEventListener('click', stopStreaming);
+
+        // Health Check
+        async function checkHealth() {
+            try {
+                const response = await fetch('/health');
+                const health = await response.json();
+
+                if (!health.voxtral_binary || !health.model_available) {
+                    statusText.textContent = 'Voxtral nicht verfügbar';
+                    startBtn.disabled = true;
+                }
+            } catch (err) {
+                console.error('Health check failed:', err);
+            }
+        }
+
+        checkHealth();
+    </script>
+</body>
+</html>
